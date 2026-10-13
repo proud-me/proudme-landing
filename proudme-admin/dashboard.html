@@ -12,6 +12,7 @@
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
     connect-src 'self' https://proudme-backend.onrender.com;
+    frame-src 'self' https://proudme-sandbox.onrender.com;
     script-src 'self';
     script-src-attr 'none';
     style-src 'self' https://fonts.googleapis.com 'unsafe-inline';
@@ -30,7 +31,7 @@
        panels.js in BOTH index.html and dashboard.html on EVERY release.
        GitHub Pages caches for 600s and Render serves /admin static with
        maxAge 1h; the version tag prevents mixed-version HTML/JS skew. -->
-  <link rel="stylesheet" href="styles.css?v=r54">
+  <link rel="stylesheet" href="styles.css?v=r55">
   <link rel="icon" href="../assets/appicon-indigo.svg" type="image/svg+xml">
 </head>
 <body class="dash-page">
@@ -49,6 +50,7 @@
     <nav class="dash-jumpnav" aria-label="Panel shortcuts">
       <div class="dash-jumpnav__inner">
         <a href="#status-panel">Status</a>
+        <a href="#preview-panel">App preview</a>
         <a href="#analytics-panel">Analytics</a>
         <a href="#ema-enroll-panel">EMA</a>
         <a href="#survey-push-panel">Notify</a>
@@ -77,6 +79,12 @@
       <div id="status-grid" class="status-grid">
         <div class="status-tile status-tile--placeholder">Checking&hellip;</div>
       </div>
+    </section>
+
+    <!-- App preview: the sandbox build embedded in a phone frame; filled by
+         mountPreviewPanel() in panels.js from GET /admin/preview. -->
+    <section id="preview-panel" class="panel" aria-label="App preview">
+      <p class="muted">Loading&hellip;</p>
     </section>
 
     <section id="analytics-panel" class="panel" aria-labelledby="analytics-title">
@@ -136,7 +144,7 @@
     </div>
   </aside>
 
-  <script src="app.js?v=r54"></script>
-  <script src="panels.js?v=r54"></script>
+  <script src="app.js?v=r55"></script>
+  <script src="panels.js?v=r56"></script>
 </body>
 </html>

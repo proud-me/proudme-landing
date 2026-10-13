@@ -1528,7 +1528,10 @@ function openRosterDrawer(row) {
     ["Weight (kg)", row.weightKg == null ? "—" : String(row.weightKg)],
     ["Email verified", row.isVerifiedEmail ? "yes" : "no"],
     ["Parental consent", row.parentalConsentGiven ? "yes" : "no"],
-    ["Consent recorded", row.parentalConsentAt ? fmtTs(row.parentalConsentAt) : "—"],
+    ["Self consent", row.selfConsentGiven ? "yes" : "no"],
+    ["Consent type", row.consentType],
+    ["Consent version", row.consentVersion],
+    ["Consent recorded", row.consentAt ? fmtTs(row.consentAt) : (row.parentalConsentAt ? fmtTs(row.parentalConsentAt) : "—")],
     ["Joined (CT)", fmtCreatedAt(row.createdAt)],
     ["Last active", fmtRelative(row.lastLoginAt, nowMs)],
     ["Today's behavior log", row.todaySubmittedBehavior ? "submitted" : "not submitted"],
@@ -2451,6 +2454,186 @@ function mountAdherencePanel() {
   load();
 }
 
+// ---------- App preview (sandbox build in a phone frame) -------------------
+// Embeds the separately hosted sandbox app and lists its fictional sign-in
+// accounts. One fetch on mount, no polling; Retry on error, Reload app for
+// the iframe. All server strings render as text nodes.
+
+// The URL comes from the server but ends up in an iframe src and
+// window.open, so only http(s) is accepted (blocks javascript: and data:).
+function previewSafeUrl(raw) {
+  try {
+    const u = new URL(String(raw));
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function previewBuildLine(build) {
+  if (!build || !build.sha) return "Build info unavailable";
+  const parts = ["Build " + String(build.sha).slice(0, 12)];
+  if (build.builtAt) {
+    // fmtTs renders Central time but prints no zone; name it so the PIs
+    // do not read it as local time.
+    parts.push(fmtTs(build.builtAt) + (isNaN(new Date(build.builtAt).getTime()) ? "" : " CT"));
+  }
+  if (build.branch) parts.push(String(build.branch));
+  return parts.join(" · ");
+}
+
+function previewSelectText(node) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+// Resolves true when the text reached the clipboard. On false the value is
+// left selected so the user can press Ctrl+C themselves.
+async function previewCopy(valueNode, text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Permission or focus refusal: fall through to the selection fallback.
+    }
+  }
+  previewSelectText(valueNode);
+  try {
+    return document.execCommand("copy");
+  } catch (_) {
+    return false;
+  }
+}
+
+function previewAccountCard(account, onCopied) {
+  const makeField = (fieldName, value) => {
+    const valueNode = el("code", { class: "preview-field__value" }, [String(value == null ? "" : value)]);
+    const btn = el("button", {
+      class: "btn btn--ghost",
+      type: "button",
+      "aria-label": "Copy " + fieldName.toLowerCase() + " for " + (account.label || "account"),
+    }, ["Copy"]);
+    btn.addEventListener("click", async () => {
+      const ok = await previewCopy(valueNode, valueNode.textContent);
+      onCopied(ok, fieldName, account.label);
+      if (ok) {
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+      }
+    });
+    return el("div", { class: "preview-field" }, [
+      el("div", { class: "preview-field__text" }, [
+        el("span", { class: "preview-field__name" }, [fieldName]),
+        valueNode,
+      ]),
+      btn,
+    ]);
+  };
+  return el("li", { class: "preview-account" }, [
+    el("strong", { class: "preview-account__label" }, [String(account.label || account.role || "Account")]),
+    makeField("Username", account.username),
+    makeField("Password", account.password),
+  ]);
+}
+
+function mountPreviewPanel() {
+  const root = document.getElementById("preview-panel");
+  if (!root) return;
+  root.classList.add("panel");
+  root.replaceChildren();
+
+  const caption = el("p", { class: "preview-caption muted" }, [
+    "The latest app build, running against the fictional sandbox. Nothing here touches real accounts.",
+  ]);
+  const buildLine = el("span", { class: "panel__hint preview-build" }, [""]);
+  buildLine.hidden = true;
+  root.appendChild(el("header", { class: "panel__head preview-head" }, [
+    el("div", { class: "preview-head__text" }, [
+      el("div", { class: "panel__title" }, [el("h2", null, ["App preview"]), buildLine]),
+      caption,
+    ]),
+  ]));
+  const body = el("div", { class: "preview-body" }, [el("p", { class: "muted" }, ["Loading…"])]);
+  root.appendChild(body);
+
+  const render = (data) => {
+    if (!data || data.enabled !== true) {
+      buildLine.hidden = true;
+      body.replaceChildren(el("p", { class: "muted" }, ["The sandbox preview is not configured on this deployment."]));
+      return;
+    }
+    const appUrl = previewSafeUrl(data.appUrl);
+    if (!appUrl) {
+      throw new Error("The sandbox preview URL is missing or invalid.");
+    }
+    buildLine.textContent = previewBuildLine(data.build);
+    buildLine.hidden = false;
+
+    const iframe = el("iframe", {
+      class: "preview-frame__screen",
+      src: appUrl,
+      title: "ProudMe app preview",
+      allow: "clipboard-write",
+      loading: "lazy",
+      width: "390",
+      height: "844",
+    });
+    const phone = el("div", { class: "preview-phone" }, [iframe]);
+    const stage = el("div", { class: "preview-stage" }, [phone]);
+
+    const status = el("p", { class: "muted preview-copy-status", role: "status", "aria-live": "polite" }, [""]);
+    const onCopied = (ok, fieldName, label) => {
+      status.textContent = ok
+        ? "Copied " + fieldName.toLowerCase() + " for " + (label || "account") + "."
+        : "Copy is not available here. The text is selected: press Ctrl+C.";
+    };
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+    const list = el("ul", { class: "preview-accounts" }, accounts.map((a) => previewAccountCard(a, onCopied)));
+
+    const reloadBtn = el("button", { class: "btn btn--ghost", type: "button" }, ["Reload app"]);
+    reloadBtn.addEventListener("click", () => iframe.setAttribute("src", appUrl));
+    const openBtn = el("button", { class: "btn btn--ghost", type: "button" }, ["Open in a new tab"]);
+    openBtn.addEventListener("click", () => window.open(appUrl, "_blank", "noopener"));
+
+    body.replaceChildren(el("div", { class: "preview-layout" }, [
+      stage,
+      el("div", { class: "preview-side" }, [
+        el("h3", { class: "preview-side__title" }, ["Sandbox accounts"]),
+        el("p", { class: "muted" }, ["Sign in inside the phone with these."]),
+        // The sandbox runs on a free instance that sleeps when idle, so the
+        // first open of a session waits on a cold start.
+        el("p", { class: "muted" }, [
+          "The sandbox sleeps when nobody is using it, so the first open can take 30 to 60 seconds. If the phone stays blank after a minute, press Reload app.",
+        ]),
+        accounts.length ? list : el("p", { class: "muted" }, ["No sandbox accounts were provided."]),
+        status,
+        el("div", { class: "panel__actions" }, [reloadBtn, openBtn]),
+      ]),
+    ]));
+  };
+
+  const load = async () => {
+    buildLine.hidden = true;
+    body.replaceChildren(el("p", { class: "muted" }, ["Loading…"]));
+    try {
+      render(await window.ProudMeAdmin.fetchAdmin("/admin/preview"));
+    } catch (err) {
+      const retryBtn = el("button", { class: "btn btn--ghost", type: "button" }, ["Retry"]);
+      retryBtn.addEventListener("click", load);
+      body.replaceChildren(
+        el("p", { class: "muted" }, ["App preview failed: " + (err.message || "unknown")]),
+        el("div", { class: "panel__actions" }, [retryBtn])
+      );
+    }
+  };
+  load();
+}
+
 // ---------- Boot ----------------------------------------------------------
 
 window.ProudMeAdminPanels = {
@@ -2461,6 +2644,7 @@ window.ProudMeAdminPanels = {
       pollStatus();
     }
     startStatusPolling();
+    mountPreviewPanel();
     mountAnalytics();
     createAuditPanel(SAFETY_PANEL);
     createAuditPanel(CONTACT_PANEL);

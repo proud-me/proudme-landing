@@ -1377,3 +1377,139 @@ code {
   color: #fff;
   background: var(--brand-start);
 }
+
+/* =========================================================================
+   App preview: sandbox build inside a 390x844 phone bezel
+   ========================================================================= */
+
+.preview-head__text .panel__title {
+  flex-wrap: wrap;
+}
+.preview-head__text .preview-caption {
+  margin: 6px 0 0;
+}
+
+.preview-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .preview-layout {
+    grid-template-columns: auto minmax(260px, 1fr);
+  }
+}
+
+/* The stage reserves the SCALED footprint of the bezel (414x868 at scale 1)
+   because transform does not change layout size. The phone is pinned to the
+   top center and scaled from there; --preview-scale steps down on narrow
+   viewports instead of letting the bezel overflow. */
+.preview-stage {
+  --preview-scale: 1;
+  position: relative;
+  justify-self: center;
+  width: calc(414px * var(--preview-scale));
+  height: calc(868px * var(--preview-scale));
+}
+@media (max-width: 520px) { .preview-stage { --preview-scale: 0.85; } }
+@media (max-width: 440px) { .preview-stage { --preview-scale: 0.72; } }
+@media (max-width: 380px) { .preview-stage { --preview-scale: 0.62; } }
+@media (max-width: 340px) { .preview-stage { --preview-scale: 0.5; } }
+
+.preview-phone {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  box-sizing: content-box;
+  width: 390px;
+  height: 844px;
+  margin-left: -207px;
+  border: 12px solid var(--ink);
+  border-radius: 48px;
+  background: var(--ink);
+  box-shadow: var(--shadow-lg);
+  transform: scale(var(--preview-scale));
+  transform-origin: top center;
+}
+.preview-phone::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 96px;
+  height: 6px;
+  margin-left: -48px;
+  border-radius: 999px;
+  background: var(--ink2);
+  pointer-events: none;
+}
+.preview-frame__screen {
+  display: block;
+  width: 390px;
+  height: 844px;
+  border: 0;
+  border-radius: 36px;
+  background: var(--card);
+}
+
+.preview-side {
+  min-width: 0;
+}
+.preview-side__title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.preview-accounts {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.preview-account {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bone);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.preview-account__label {
+  font-size: 14px;
+  color: var(--ink);
+}
+.preview-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.preview-field__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.preview-field__name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.preview-field__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.preview-field .btn {
+  flex: 0 0 auto;
+  min-width: 92px;
+}
+.preview-copy-status {
+  min-height: 1.2em;
+  margin: 0 0 12px;
+}
