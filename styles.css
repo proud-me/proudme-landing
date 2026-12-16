@@ -1,7 +1,7 @@
 /* =========================================================================
    ProudMe landing + privacy site
-   Tokens lifted from project-proudme-mobile-dev/lib/theme/v1_tokens.dart
-   so the marketing surface matches the app exactly.
+   The design tokens match the mobile app
+   for consistent branding across both surfaces.
    ========================================================================= */
 
 :root {
@@ -1334,7 +1334,7 @@ button { font: inherit; cursor: pointer; }
   .section { padding: 32px 0; }
 }
 
-/* ----- toast (mirrors lib/widgets/toast.dart) ------------------------- */
+/* ----- toast notification ------------------------- */
 
 .toast-root {
   position: fixed;
